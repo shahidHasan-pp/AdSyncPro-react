@@ -68,6 +68,10 @@ export interface CreateCampaignPayload {
 export interface PublicMetrics {
   total_views: number | null;
   likes: number | null;
+  comments: number | null;
+  favorites: number | null;
+  upload_date: string | null;
+  subscriber_count: number | null;
 }
 
 // Matches app/schemas/video_metric.py -> PrivateMetrics

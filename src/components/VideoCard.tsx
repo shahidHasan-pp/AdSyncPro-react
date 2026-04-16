@@ -4,37 +4,31 @@
 // Aligned with backend DashboardVideoItem schema
 // =============================================================================
 
-import { Eye, ThumbsUp, PlayCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Eye, ThumbsUp, PlayCircle, MessageCircle } from "lucide-react";
 import { getVideoThumbnail } from "../utils/youtube";
 import { useSyncVideo, useYouTubeOAuth } from "../hooks/useDashboard";
 import RetentionChart from "./RetentionChart";
 import type { DashboardVideoItem } from "../types";
+import { formatCompactNumber } from "../utils/format";
 
 interface VideoCardProps {
   video: DashboardVideoItem;
   campaignId: string;
 }
 
-/**
- * Formats a number with compact notation (e.g. 1.2K, 3.4M).
- */
-function formatCount(value: number | null): string {
-  if (value === null || value === undefined) return "--";
-  return new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
-}
-
 export default function VideoCard({ video, campaignId }: VideoCardProps) {
   const oauthMutation = useYouTubeOAuth();
   const syncMutation = useSyncVideo(campaignId);
+  const [syncPhase, setSyncPhase] = useState<"public" | "retention" | null>(null);
+  const phaseTimerRef = useRef<number | null>(null);
 
   const thumbnailUrl = getVideoThumbnail(video.video_id);
 
   // Nested metrics from backend
   const views = video.public_metrics.total_views;
   const likes = video.public_metrics.likes;
+  const comments = video.public_metrics.comments;
   const retentionRaw =
     video.private_metrics.retention_at_start ?? video.private_metrics.retention_at_ad_start;
   const retentionPercent =
@@ -48,8 +42,34 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
   };
 
   const handleSyncNow = () => {
-    syncMutation.mutate(video.video_id);
+    if (phaseTimerRef.current !== null) {
+      window.clearTimeout(phaseTimerRef.current);
+      phaseTimerRef.current = null;
+    }
+
+    setSyncPhase("public");
+    phaseTimerRef.current = window.setTimeout(() => {
+      setSyncPhase("retention");
+    }, 1200);
+
+    syncMutation.mutate(video.video_id, {
+      onSettled: () => {
+        if (phaseTimerRef.current !== null) {
+          window.clearTimeout(phaseTimerRef.current);
+          phaseTimerRef.current = null;
+        }
+        setSyncPhase(null);
+      },
+    });
   };
+
+  useEffect(() => {
+    return () => {
+      if (phaseTimerRef.current !== null) {
+        window.clearTimeout(phaseTimerRef.current);
+      }
+    };
+  }, []);
 
   return (
     <div
@@ -95,7 +115,11 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
                          hover:border-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               id={`sync-now-${video.video_record_id}`}
             >
-              {syncMutation.isPending ? "Syncing..." : "Sync Now"}
+              {syncMutation.isPending
+                ? syncPhase === "retention"
+                  ? "Fetching Retention..."
+                  : "Fetching Public Stats..."
+                : "Sync Now"}
             </button>
           )}
         </div>
@@ -105,13 +129,19 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
           <div className="flex items-center gap-1.5 text-[#94A3B8]">
             <Eye size={16} />
             <span className="text-sm font-medium text-[#F1F5F9]">
-              {formatCount(views)}
+              {formatCompactNumber(views)}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[#94A3B8]">
             <ThumbsUp size={16} />
             <span className="text-sm font-medium text-[#F1F5F9]">
-              {formatCount(likes)}
+              {formatCompactNumber(likes)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[#94A3B8]">
+            <MessageCircle size={16} />
+            <span className="text-sm font-medium text-[#F1F5F9]">
+              {formatCompactNumber(comments)}
             </span>
           </div>
         </div>
