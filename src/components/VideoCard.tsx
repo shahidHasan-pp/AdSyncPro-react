@@ -47,16 +47,46 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
   };
 
   const handleCopyShareLink = async () => {
-    const url = new URL(
-      `${window.location.origin}/creator/authorize/${video.video_id}`
-    );
-    url.searchParams.set("campaign_id", campaignId);
+    const url = `${window.location.origin}/creator/authorize/${video.video_id}`;
+    const fullUrl = new URL(url);
+    fullUrl.searchParams.set("campaign_id", campaignId);
+    const text = fullUrl.toString();
 
+    // Primary: clipboard API
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.success("Share link copied");
+        return;
+      } catch (err) {
+        // fall through to fallback
+      }
+    }
+
+    // Fallback for insecure contexts or older browsers
     try {
-      await navigator.clipboard.writeText(url.toString());
-      toast.success("Share link copied");
-    } catch {
-      toast.error("Failed to copy link");
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      // Prevent scrolling to bottom
+      textarea.style.top = "0";
+      textarea.style.left = "0";
+      textarea.style.position = "fixed";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      const successful = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      if (successful) {
+        toast.success("Share link copied");
+      } else {
+        throw new Error("execCommand failed");
+      }
+    } catch (e) {
+      // As a last resort, open the share URL in a new tab so the user can copy it manually
+      try {
+        window.open(text, "_blank");
+      } catch {}
+      toast.error("Failed to copy link. Opened link for manual copy.");
     }
   };
 
