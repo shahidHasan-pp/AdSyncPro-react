@@ -5,12 +5,13 @@
 // =============================================================================
 
 import { useEffect, useRef, useState } from "react";
-import { Eye, ThumbsUp, PlayCircle, MessageCircle } from "lucide-react";
+import { Eye, ThumbsUp, PlayCircle, MessageCircle, Link as LinkIcon } from "lucide-react";
 import { getVideoThumbnail } from "../utils/youtube";
 import { useSyncVideo, useYouTubeOAuth } from "../hooks/useDashboard";
 import RetentionChart from "./RetentionChart";
 import type { DashboardVideoItem } from "../types";
 import { formatCompactNumber } from "../utils/format";
+import toast from "react-hot-toast";
 
 interface VideoCardProps {
   video: DashboardVideoItem;
@@ -22,6 +23,16 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
   const syncMutation = useSyncVideo(campaignId);
   const [syncPhase, setSyncPhase] = useState<"public" | "retention" | null>(null);
   const phaseTimerRef = useRef<number | null>(null);
+
+  // Date range state - default to last 30 days
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const today = new Date();
+  const defaultEnd = new Date(today);
+  defaultEnd.setDate(defaultEnd.getDate() - 2); // end 2 days ago
+  const defaultStart = new Date(defaultEnd);
+  defaultStart.setDate(defaultEnd.getDate() - 29); // 30 days total
+  const [startDate, setStartDate] = useState<string>(fmt(defaultStart));
+  const [endDate, setEndDate] = useState<string>(fmt(defaultEnd));
 
   const thumbnailUrl = getVideoThumbnail(video.video_id);
 
@@ -41,6 +52,20 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
     oauthMutation.mutate({ videoId: video.video_id, redirectUrl });
   };
 
+  const handleCopyShareLink = async () => {
+    const url = new URL(
+      `${window.location.origin}/creator/authorize/${video.video_id}`
+    );
+    url.searchParams.set("campaign_id", campaignId);
+
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      toast.success("Share link copied");
+    } catch {
+      toast.error("Failed to copy link");
+    }
+  };
+
   const handleSyncNow = () => {
     if (phaseTimerRef.current !== null) {
       window.clearTimeout(phaseTimerRef.current);
@@ -52,7 +77,7 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
       setSyncPhase("retention");
     }, 1200);
 
-    syncMutation.mutate(video.video_id, {
+    syncMutation.mutate({ videoId: video.video_id, start_date: startDate, end_date: endDate }, {
       onSettled: () => {
         if (phaseTimerRef.current !== null) {
           window.clearTimeout(phaseTimerRef.current);
@@ -106,21 +131,44 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
             </span>
           </div>
           {video.is_authorized && (
-            <button
-              type="button"
-              onClick={handleSyncNow}
-              disabled={syncMutation.isPending}
-              className="px-3 py-1.5 text-xs font-medium rounded-md
-                         bg-[#0F172A] border border-[#334155] text-[#F1F5F9]
-                         hover:border-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              id={`sync-now-${video.video_record_id}`}
-            >
-              {syncMutation.isPending
-                ? syncPhase === "retention"
-                  ? "Fetching Retention..."
-                  : "Fetching Public Stats..."
-                : "Sync Now"}
-            </button>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md"
+                title="Start date"
+              />
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md"
+                title="End date"
+              />
+
+              <button
+                type="button"
+                onClick={handleSyncNow}
+                disabled={syncMutation.isPending}
+                className="px-3 py-1.5 text-xs font-medium rounded-md flex items-center
+                           bg-[#0F172A] border border-[#334155] text-[#F1F5F9]
+                           hover:border-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                id={`sync-now-${video.video_record_id}`}
+              >
+                {syncMutation.isPending ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 mr-2" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                    </svg>
+                    {syncPhase === "retention" ? "Fetching Retention..." : "Fetching Public Stats..."}
+                  </>
+                ) : (
+                  "Sync Now"
+                )}
+              </button>
+            </div>
           )}
         </div>
 
@@ -157,17 +205,31 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
             />
           </div>
         ) : (
-          <button
-            onClick={handleConnectYouTube}
-            disabled={oauthMutation.isPending}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4
-                       bg-[#EF4444] hover:bg-[#DC2626] text-white text-sm font-medium
-                       rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            id={`connect-youtube-${video.video_record_id}`}
-          >
-            <PlayCircle size={16} />
-            {oauthMutation.isPending ? "Connecting..." : "Connect YouTube"}
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={handleConnectYouTube}
+              disabled={oauthMutation.isPending}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4
+                         bg-[#EF4444] hover:bg-[#DC2626] text-white text-sm font-medium
+                         rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              id={`connect-youtube-${video.video_record_id}`}
+            >
+              <PlayCircle size={16} />
+              {oauthMutation.isPending ? "Connecting..." : "Connect"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4
+                         bg-[#0F172A] border border-[#334155] text-[#F1F5F9] text-sm font-medium
+                         rounded-lg hover:border-[#475569] transition-colors"
+              id={`share-link-${video.video_record_id}`}
+            >
+              <LinkIcon size={16} />
+              Share Link
+            </button>
+          </div>
         )}
       </div>
     </div>

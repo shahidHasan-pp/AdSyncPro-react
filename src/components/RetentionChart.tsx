@@ -35,7 +35,7 @@ export default function RetentionChart({
   if (!points || points.length === 0) {
     return (
       <div className="h-[120px] flex items-center justify-center text-xs text-[#94A3B8] bg-[#0F172A] border border-[#334155] rounded-lg">
-        No retention data yet
+        No data available for selected dates
       </div>
     );
   }

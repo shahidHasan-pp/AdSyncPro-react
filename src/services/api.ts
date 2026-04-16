@@ -77,10 +77,11 @@ export const campaignApi = {
   },
 
   // POST /campaigns/:campaign_id/videos/:video_id/sync -> DashboardVideoItem
-  syncVideo: async (campaignId: string, videoId: string): Promise<DashboardVideoItem> => {
-    logger.info("Syncing video analytics", { campaignId, videoId });
+  syncVideo: async (campaignId: string, videoId: string, payload?: { start_date?: string; end_date?: string }): Promise<DashboardVideoItem> => {
+    logger.info("Syncing video analytics", { campaignId, videoId, payload });
     const { data } = await apiClient.post<DashboardVideoItem>(
-      `/campaigns/${campaignId}/videos/${videoId}/sync`
+      `/campaigns/${campaignId}/videos/${videoId}/sync`,
+      payload || undefined
     );
     return data;
   },

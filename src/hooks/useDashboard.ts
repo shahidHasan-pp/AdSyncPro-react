@@ -8,6 +8,7 @@ import { campaignApi, youtubeApi } from "../services/api";
 import { createLogger } from "../utils/logger";
 import { campaignKeys } from "./useCampaigns";
 import type { AddVideoPayload, DashboardVideoItem } from "../types";
+import toast from "react-hot-toast";
 
 const logger = createLogger("useDashboard");
 
@@ -78,17 +79,25 @@ export function useSyncVideo(campaignId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (videoId: string): Promise<DashboardVideoItem> => {
-      logger.info("Syncing analytics for video", { campaignId, videoId });
-      return campaignApi.syncVideo(campaignId, videoId);
+    mutationFn: async (params: { videoId: string; start_date?: string; end_date?: string }): Promise<DashboardVideoItem> => {
+      logger.info("Syncing analytics for video", { campaignId, ...params });
+      return campaignApi.syncVideo(campaignId, params.videoId, {
+        start_date: params.start_date,
+        end_date: params.end_date,
+      });
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // If the backend returned a friendly message (no data for range), surface it to the user
+      if (data && (data as any).message) {
+        toast((data as any).message, { icon: "⚠️" });
+      }
       queryClient.invalidateQueries({
         queryKey: campaignKeys.dashboard(campaignId),
       });
     },
     onError: (error) => {
       logger.error("Failed to sync video analytics", error);
+      toast.error("Failed to sync analytics");
     },
   });
 }
