@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { campaignApi, youtubeApi } from "../services/api";
 import { createLogger } from "../utils/logger";
 import { campaignKeys } from "./useCampaigns";
-import type { AddVideoPayload } from "../types";
+import type { AddVideoPayload, DashboardVideoItem } from "../types";
 
 const logger = createLogger("useDashboard");
 
@@ -56,9 +56,9 @@ export function useAddVideo(campaignId: string) {
  */
 export function useYouTubeOAuth() {
   return useMutation({
-    mutationFn: async (videoId: string) => {
-      logger.info("Initiating YouTube OAuth for video", videoId);
-      const response = await youtubeApi.getOAuthUrl(videoId);
+    mutationFn: async (params: { videoId: string; redirectUrl?: string }) => {
+      logger.info("Initiating YouTube OAuth for video", params.videoId);
+      const response = await youtubeApi.getOAuthUrl(params.videoId, params.redirectUrl);
       return response.auth_url;
     },
     onSuccess: (authUrl: string) => {
@@ -67,6 +67,28 @@ export function useYouTubeOAuth() {
     },
     onError: (error) => {
       logger.error("Failed to get YouTube OAuth URL", error);
+    },
+  });
+}
+
+/**
+ * Forces a backend refresh of analytics for a specific video.
+ */
+export function useSyncVideo(campaignId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (videoId: string): Promise<DashboardVideoItem> => {
+      logger.info("Syncing analytics for video", { campaignId, videoId });
+      return campaignApi.syncVideo(campaignId, videoId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: campaignKeys.dashboard(campaignId),
+      });
+    },
+    onError: (error) => {
+      logger.error("Failed to sync video analytics", error);
     },
   });
 }

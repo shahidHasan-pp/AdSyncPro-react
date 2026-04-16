@@ -16,6 +16,7 @@ import type {
   DashboardResponse,
   AddVideoPayload,
   VideoMetricRead,
+  DashboardVideoItem,
   YouTubeOAuthResponse,
 } from "../types";
 
@@ -74,16 +75,31 @@ export const campaignApi = {
     );
     return data;
   },
+
+  // POST /campaigns/:campaign_id/videos/:video_id/sync -> DashboardVideoItem
+  syncVideo: async (campaignId: string, videoId: string): Promise<DashboardVideoItem> => {
+    logger.info("Syncing video analytics", { campaignId, videoId });
+    const { data } = await apiClient.post<DashboardVideoItem>(
+      `/campaigns/${campaignId}/videos/${videoId}/sync`
+    );
+    return data;
+  },
 };
 
 // --- YouTube OAuth Service ---
 // Routes: app/api/routes/auth.py (prefix="/auth/youtube")
 export const youtubeApi = {
   // GET /auth/youtube/login/:video_id -> OAuthLoginResponse
-  getOAuthUrl: async (videoId: string): Promise<YouTubeOAuthResponse> => {
+  getOAuthUrl: async (
+    videoId: string,
+    redirectUrl?: string
+  ): Promise<YouTubeOAuthResponse> => {
     logger.info("Fetching YouTube OAuth URL for video", videoId);
     const { data } = await apiClient.get<YouTubeOAuthResponse>(
-      `/auth/youtube/login/${videoId}`
+      `/auth/youtube/login/${videoId}`,
+      {
+        params: redirectUrl ? { redirect_url: redirectUrl } : undefined,
+      }
     );
     return data;
   },

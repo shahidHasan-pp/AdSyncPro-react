@@ -5,7 +5,6 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { campaignApi } from "../services/api";
-import { useAuth } from "../contexts/AuthContext";
 import { createLogger } from "../utils/logger";
 
 const logger = createLogger("useCampaigns");
@@ -33,20 +32,15 @@ export function useCampaigns() {
 
 /**
  * Mutation to create a new campaign.
- * Automatically injects owner_id from the authenticated user.
  * Invalidates the campaigns list cache on success.
  */
 export function useCreateCampaign() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
 
   return useMutation({
     mutationFn: (params: { title: string }) => {
-      if (!user?.id) {
-        return Promise.reject(new Error("User not authenticated"));
-      }
       logger.info("Creating campaign", params.title);
-      return campaignApi.create({ owner_id: user.id, title: params.title });
+      return campaignApi.create({ title: params.title });
     },
     onSuccess: () => {
       logger.info("Campaign created, invalidating cache");

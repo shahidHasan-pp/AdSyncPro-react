@@ -118,7 +118,7 @@ export default function DashboardPage() {
       {!isLoading && !isError && data?.videos && data.videos.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {data.videos.map((video) => (
-            <VideoCard key={video.video_record_id} video={video} />
+            <VideoCard key={video.video_record_id} video={video} campaignId={campaignId} />
           ))}
         </div>
       )}

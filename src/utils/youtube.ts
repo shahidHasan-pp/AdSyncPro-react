@@ -29,27 +29,39 @@ export function extractVideoId(url: string): string | null {
     return trimmed;
   }
 
-  const patterns: RegExp[] = [
-    // Standard watch URL
-    /(?:youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{11})/,
-    // Short URL
-    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-    // Embed URL
-    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-    // Shorts URL
-    /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
-    // Old embed format
-    /(?:youtube\.com\/v\/)([a-zA-Z0-9_-]{11})/,
-  ];
-
-  for (const pattern of patterns) {
-    const match = trimmed.match(pattern);
-    if (match?.[1]) {
-      return match[1];
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    try {
+      parsed = new URL(`https://${trimmed}`);
+    } catch {
+      return null;
     }
   }
 
-  return null;
+  const hostname = parsed.hostname.toLowerCase();
+  const isYouTube =
+    hostname === "youtube.com" || hostname.endsWith(".youtube.com");
+  const isShort =
+    hostname === "youtu.be" || hostname.endsWith(".youtu.be");
+
+  let candidate = "";
+  if (isShort) {
+    candidate = parsed.pathname.replace(/^\/+/, "").split("/")[0] || "";
+  } else if (isYouTube) {
+    if (parsed.pathname === "/watch") {
+      candidate = parsed.searchParams.get("v") || "";
+    } else if (
+      parsed.pathname.startsWith("/shorts/") ||
+      parsed.pathname.startsWith("/embed/") ||
+      parsed.pathname.startsWith("/v/")
+    ) {
+      candidate = parsed.pathname.replace(/^\/+/, "").split("/")[1] || "";
+    }
+  }
+
+  return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
 }
 
 /**

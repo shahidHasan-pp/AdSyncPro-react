@@ -6,11 +6,13 @@
 
 import { Eye, ThumbsUp, PlayCircle } from "lucide-react";
 import { getVideoThumbnail } from "../utils/youtube";
-import { useYouTubeOAuth } from "../hooks/useDashboard";
+import { useSyncVideo, useYouTubeOAuth } from "../hooks/useDashboard";
+import RetentionChart from "./RetentionChart";
 import type { DashboardVideoItem } from "../types";
 
 interface VideoCardProps {
   video: DashboardVideoItem;
+  campaignId: string;
 }
 
 /**
@@ -24,22 +26,29 @@ function formatCount(value: number | null): string {
   }).format(value);
 }
 
-export default function VideoCard({ video }: VideoCardProps) {
+export default function VideoCard({ video, campaignId }: VideoCardProps) {
   const oauthMutation = useYouTubeOAuth();
+  const syncMutation = useSyncVideo(campaignId);
 
   const thumbnailUrl = getVideoThumbnail(video.video_id);
 
   // Nested metrics from backend
   const views = video.public_metrics.total_views;
   const likes = video.public_metrics.likes;
-  const retentionRaw = video.private_metrics.retention_at_ad_start;
+  const retentionRaw =
+    video.private_metrics.retention_at_start ?? video.private_metrics.retention_at_ad_start;
   const retentionPercent =
     retentionRaw !== null && retentionRaw !== undefined
       ? Math.round(retentionRaw * 100)
       : null;
 
   const handleConnectYouTube = () => {
-    oauthMutation.mutate(video.video_id);
+    const redirectUrl = `${window.location.origin}/campaigns/${campaignId}`;
+    oauthMutation.mutate({ videoId: video.video_id, redirectUrl });
+  };
+
+  const handleSyncNow = () => {
+    syncMutation.mutate(video.video_id);
   };
 
   return (
@@ -68,6 +77,29 @@ export default function VideoCard({ video }: VideoCardProps) {
 
       {/* Content */}
       <div className="p-4 space-y-4">
+        {/* Top Row: retention score + sync */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2">
+            <span className="text-xs text-[#94A3B8]">Retention Score</span>
+            <span className="text-lg font-bold text-[#F1F5F9]">
+              {retentionPercent !== null ? `${retentionPercent}%` : "--"}
+            </span>
+          </div>
+          {video.is_authorized && (
+            <button
+              type="button"
+              onClick={handleSyncNow}
+              disabled={syncMutation.isPending}
+              className="px-3 py-1.5 text-xs font-medium rounded-md
+                         bg-[#0F172A] border border-[#334155] text-[#F1F5F9]
+                         hover:border-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              id={`sync-now-${video.video_record_id}`}
+            >
+              {syncMutation.isPending ? "Syncing..." : "Sync Now"}
+            </button>
+          )}
+        </div>
+
         {/* Metrics Row */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1.5 text-[#94A3B8]">
@@ -87,26 +119,12 @@ export default function VideoCard({ video }: VideoCardProps) {
         {/* Ad Performance or Connect Button */}
         {video.is_authorized ? (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#94A3B8]">Retention at Ad Start</span>
-              <span className="font-semibold text-[#F1F5F9]">
-                {retentionPercent !== null ? `${retentionPercent}%` : "--"}
-              </span>
-            </div>
-            <div className="w-full h-2 bg-[#0F172A] rounded-full overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-700 ease-out"
-                style={{
-                  width: `${retentionPercent ?? 0}%`,
-                  background:
-                    retentionPercent !== null && retentionPercent >= 70
-                      ? "linear-gradient(90deg, #22C55E, #16A34A)"
-                      : retentionPercent !== null && retentionPercent >= 40
-                        ? "linear-gradient(90deg, #EAB308, #CA8A04)"
-                        : "linear-gradient(90deg, #EF4444, #DC2626)",
-                }}
-              />
-            </div>
+            <RetentionChart
+              points={video.private_metrics.retention_data}
+              durationSeconds={video.duration_seconds}
+              adStartSeconds={video.ad_start_seconds}
+              adEndSeconds={video.ad_end_seconds}
+            />
           </div>
         ) : (
           <button

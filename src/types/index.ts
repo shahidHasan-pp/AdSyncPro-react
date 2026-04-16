@@ -59,7 +59,6 @@ export interface Campaign {
 
 // Matches app/schemas/campaign.py -> CampaignCreate
 export interface CreateCampaignPayload {
-  owner_id: string;
   title: string;
 }
 
@@ -72,8 +71,15 @@ export interface PublicMetrics {
 }
 
 // Matches app/schemas/video_metric.py -> PrivateMetrics
+export interface RetentionPoint {
+  ratio: number;
+  value: number;
+}
+
 export interface PrivateMetrics {
+  retention_at_start: number | null;
   retention_at_ad_start: number | null;
+  retention_data: RetentionPoint[];
 }
 
 // Matches app/schemas/video_metric.py -> DashboardVideoItem
@@ -81,6 +87,7 @@ export interface DashboardVideoItem {
   video_record_id: string;
   video_id: string;
   youtube_url: string;
+  duration_seconds: number | null;
   ad_start_seconds: number;
   ad_end_seconds: number;
   is_authorized: boolean;
