@@ -24,15 +24,9 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
   const [syncPhase, setSyncPhase] = useState<"public" | "retention" | null>(null);
   const phaseTimerRef = useRef<number | null>(null);
 
-  // Date range state - default to last 30 days
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
-  const today = new Date();
-  const defaultEnd = new Date(today);
-  defaultEnd.setDate(defaultEnd.getDate() - 2); // end 2 days ago
-  const defaultStart = new Date(defaultEnd);
-  defaultStart.setDate(defaultEnd.getDate() - 29); // 30 days total
-  const [startDate, setStartDate] = useState<string>(fmt(defaultStart));
-  const [endDate, setEndDate] = useState<string>(fmt(defaultEnd));
+  // Date range state - optional by default (empty = not sent)
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
 
   const thumbnailUrl = getVideoThumbnail(video.video_id);
 
@@ -77,7 +71,7 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
       setSyncPhase("retention");
     }, 1200);
 
-    syncMutation.mutate({ videoId: video.video_id, start_date: startDate, end_date: endDate }, {
+    syncMutation.mutate({ videoId: video.video_id, start_date: startDate || undefined, end_date: endDate || undefined }, {
       onSettled: () => {
         if (phaseTimerRef.current !== null) {
           window.clearTimeout(phaseTimerRef.current);
@@ -131,27 +125,29 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
             </span>
           </div>
           {video.is_authorized && (
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md"
-                title="Start date"
-              />
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md"
-                title="End date"
-              />
+            <div className="flex items-center gap-3">
+              <div className="flex flex-col gap-1">
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md w-36"
+                  title="Start date"
+                />
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md w-36"
+                  title="End date"
+                />
+              </div>
 
               <button
                 type="button"
                 onClick={handleSyncNow}
                 disabled={syncMutation.isPending}
-                className="px-3 py-1.5 text-xs font-medium rounded-md flex items-center
+                className="px-3 py-1.5 text-xs font-medium rounded-md flex items-center justify-center min-w-[96px] whitespace-nowrap
                            bg-[#0F172A] border border-[#334155] text-[#F1F5F9]
                            hover:border-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 id={`sync-now-${video.video_record_id}`}
