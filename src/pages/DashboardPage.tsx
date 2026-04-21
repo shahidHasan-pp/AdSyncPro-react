@@ -1,8 +1,6 @@
 // =============================================================================
 // DashboardPage
-// Campaign dashboard with video grid and add video modal
-// Fetches from GET /campaigns/:id/dashboard
-// Response shape: { campaign_id, title, videos: DashboardVideoItem[] }
+// Campaign dashboard with video grid, add video modal, and compare mode
 // =============================================================================
 
 import { useState } from "react";
@@ -10,12 +8,16 @@ import { useParams, Link } from "react-router-dom";
 import { useDashboard } from "../hooks/useDashboard";
 import VideoCard from "../components/VideoCard";
 import AddVideoModal from "../components/AddVideoModal";
-import { Plus, ArrowLeft, Loader2, VideoOff } from "lucide-react";
+import ComparisonModal from "../components/ComparisonModal";
+import { Plus, ArrowLeft, Loader2, VideoOff, BarChart3 } from "lucide-react";
 
 export default function DashboardPage() {
   const { id: campaignId } = useParams<{ id: string }>();
   const { data, isLoading, isError, error } = useDashboard(campaignId ?? "");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [compareMode, setCompareMode] = useState(false);
+  const [selectedVideoIds, setSelectedVideoIds] = useState<Set<string>>(new Set());
+  const [showComparison, setShowComparison] = useState(false);
 
   if (!campaignId) {
     return (
@@ -24,6 +26,29 @@ export default function DashboardPage() {
       </div>
     );
   }
+
+  const toggleSelect = (videoId: string) => {
+    setSelectedVideoIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(videoId)) {
+        next.delete(videoId);
+      } else {
+        next.add(videoId);
+      }
+      return next;
+    });
+  };
+
+  const handleCompare = () => {
+    if (selectedVideoIds.size >= 2) {
+      setShowComparison(true);
+    }
+  };
+
+  const handleExitCompare = () => {
+    setCompareMode(false);
+    setSelectedVideoIds(new Set());
+  };
 
   return (
     <div>
@@ -53,20 +78,58 @@ export default function DashboardPage() {
               </p>
             )}
           </div>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#EF4444] hover:bg-[#DC2626]
-                       text-white text-sm font-medium rounded-lg transition-colors
-                       shadow-lg shadow-[#EF4444]/20 hover:shadow-[#EF4444]/30"
-            id="add-video-btn"
-          >
-            <Plus size={18} />
-            Add Video
-          </button>
+          <div className="flex items-center gap-3">
+            {/* Compare toggle */}
+            {data?.videos && data.videos.length >= 2 && (
+              compareMode ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleCompare}
+                    disabled={selectedVideoIds.size < 2}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-[#8B5CF6] hover:bg-[#7C3AED]
+                               text-white text-sm font-medium rounded-lg transition-colors
+                               disabled:opacity-50 disabled:cursor-not-allowed"
+                    id="compare-btn"
+                  >
+                    <BarChart3 size={18} />
+                    Compare ({selectedVideoIds.size})
+                  </button>
+                  <button
+                    onClick={handleExitCompare}
+                    className="px-4 py-2.5 text-sm font-medium text-[#94A3B8] hover:text-[#F1F5F9]
+                               rounded-lg transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setCompareMode(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-[#0F172A] border border-[#334155]
+                             text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#475569] text-sm font-medium
+                             rounded-lg transition-colors"
+                  id="enter-compare-btn"
+                >
+                  <BarChart3 size={18} />
+                  Compare
+                </button>
+              )
+            )}
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-[#EF4444] hover:bg-[#DC2626]
+                         text-white text-sm font-medium rounded-lg transition-colors
+                         shadow-lg shadow-[#EF4444]/20 hover:shadow-[#EF4444]/30"
+              id="add-video-btn"
+            >
+              <Plus size={18} />
+              Add Video
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Loading State */}
+      {/* Loading */}
       {isLoading && (
         <div className="flex items-center justify-center py-20">
           <div className="flex flex-col items-center gap-4">
@@ -76,7 +139,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Error State */}
+      {/* Error */}
       {isError && (
         <div className="flex items-center justify-center py-20">
           <div className="text-center">
@@ -88,7 +151,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Empty State */}
+      {/* Empty */}
       {!isLoading && !isError && data && (!data.videos || data.videos.length === 0) && (
         <div className="flex items-center justify-center py-20">
           <div className="text-center">
@@ -114,20 +177,33 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Video Grid - 1 col mobile, 2 col tablet, 3 col desktop */}
+      {/* Video Grid */}
       {!isLoading && !isError && data?.videos && data.videos.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {data.videos.map((video) => (
-            <VideoCard key={video.video_record_id} video={video} campaignId={campaignId} />
+            <VideoCard
+              key={video.video_record_id}
+              video={video}
+              campaignId={campaignId}
+              compareMode={compareMode}
+              isSelected={selectedVideoIds.has(video.video_id)}
+              onToggleSelect={toggleSelect}
+            />
           ))}
         </div>
       )}
 
-      {/* Add Video Modal */}
+      {/* Modals */}
       <AddVideoModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         campaignId={campaignId}
+      />
+      <ComparisonModal
+        isOpen={showComparison}
+        onClose={() => setShowComparison(false)}
+        campaignId={campaignId}
+        videoIds={Array.from(selectedVideoIds)}
       />
     </div>
   );

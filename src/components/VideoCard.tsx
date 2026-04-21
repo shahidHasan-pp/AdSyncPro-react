@@ -1,11 +1,12 @@
 // =============================================================================
 // VideoCard Component
 // Displays video thumbnail, metrics, ad performance, and OAuth action
-// Aligned with backend DashboardVideoItem schema
+// With compare checkbox and view details button
 // =============================================================================
 
 import { useEffect, useRef, useState } from "react";
-import { Eye, ThumbsUp, PlayCircle, MessageCircle, Link as LinkIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Eye, ThumbsUp, PlayCircle, MessageCircle, Link as LinkIcon, ExternalLink } from "lucide-react";
 import { getVideoThumbnail } from "../utils/youtube";
 import { useSyncVideo, useYouTubeOAuth } from "../hooks/useDashboard";
 import RetentionChart from "./RetentionChart";
@@ -16,21 +17,23 @@ import toast from "react-hot-toast";
 interface VideoCardProps {
   video: DashboardVideoItem;
   campaignId: string;
+  compareMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (videoId: string) => void;
 }
 
-export default function VideoCard({ video, campaignId }: VideoCardProps) {
+export default function VideoCard({ video, campaignId, compareMode, isSelected, onToggleSelect }: VideoCardProps) {
+  const navigate = useNavigate();
   const oauthMutation = useYouTubeOAuth();
   const syncMutation = useSyncVideo(campaignId);
   const [syncPhase, setSyncPhase] = useState<"public" | "retention" | null>(null);
   const phaseTimerRef = useRef<number | null>(null);
 
-  // Date range state - optional by default (empty = not sent)
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
 
   const thumbnailUrl = getVideoThumbnail(video.video_id);
 
-  // Nested metrics from backend
   const views = video.public_metrics.total_views;
   const likes = video.public_metrics.likes;
   const comments = video.public_metrics.comments;
@@ -52,22 +55,19 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
     fullUrl.searchParams.set("campaign_id", campaignId);
     const text = fullUrl.toString();
 
-    // Primary: clipboard API
     if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
         await navigator.clipboard.writeText(text);
         toast.success("Share link copied");
         return;
-      } catch (err) {
-        // fall through to fallback
+      } catch {
+        // fall through
       }
     }
 
-    // Fallback for insecure contexts or older browsers
     try {
       const textarea = document.createElement("textarea");
       textarea.value = text;
-      // Prevent scrolling to bottom
       textarea.style.top = "0";
       textarea.style.left = "0";
       textarea.style.position = "fixed";
@@ -81,8 +81,7 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
       } else {
         throw new Error("execCommand failed");
       }
-    } catch (e) {
-      // As a last resort, open the share URL in a new tab so the user can copy it manually
+    } catch {
       try {
         window.open(text, "_blank");
       } catch {}
@@ -122,20 +121,29 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
 
   return (
     <div
-      className="group bg-[#1E293B] border border-[#334155] rounded-xl overflow-hidden
-                 hover:border-[#475569] hover:shadow-lg hover:shadow-black/20
-                 transition-all duration-300 hover:-translate-y-1"
+      className={`group bg-[#1E293B] border rounded-xl overflow-hidden
+                 hover:shadow-lg hover:shadow-black/20 transition-all duration-300 hover:-translate-y-1
+                 ${isSelected ? "border-[#EF4444] ring-1 ring-[#EF4444]" : "border-[#334155] hover:border-[#475569]"}`}
       id={`video-card-${video.video_record_id}`}
     >
       {/* Thumbnail */}
       <div className="relative aspect-video overflow-hidden">
+        {compareMode && (
+          <div className="absolute top-2 left-2 z-10">
+            <input
+              type="checkbox"
+              checked={isSelected}
+              onChange={() => onToggleSelect?.(video.video_id)}
+              className="w-5 h-5 rounded border-[#334155] bg-[#0F172A] accent-[#EF4444] cursor-pointer"
+            />
+          </div>
+        )}
         <img
           src={thumbnailUrl}
-          alt={`Thumbnail for video ${video.video_id}`}
+          alt={video.title || `Thumbnail for video ${video.video_id}`}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
         />
-        {/* Ad segment badge */}
         <div
           className="absolute bottom-2 right-2 bg-black/75 backdrop-blur-sm text-xs text-[#F1F5F9]
                      px-2 py-1 rounded-md font-mono"
@@ -145,7 +153,17 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
       </div>
 
       {/* Content */}
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-3">
+        {/* Title + Channel */}
+        <div>
+          <h3 className="text-sm font-semibold text-[#F1F5F9] truncate">
+            {video.title || video.video_id}
+          </h3>
+          {video.channel_title && (
+            <p className="text-xs text-[#64748B] truncate">{video.channel_title}</p>
+          )}
+        </div>
+
         {/* Top Row: retention score + sync */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2">
@@ -155,20 +173,20 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
             </span>
           </div>
           {video.is_authorized && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <div className="flex flex-col gap-1">
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md w-36"
+                  className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md w-32"
                   title="Start date"
                 />
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md w-36"
+                  className="bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] px-2 py-1 rounded-md w-32"
                   title="End date"
                 />
               </div>
@@ -177,21 +195,21 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
                 type="button"
                 onClick={handleSyncNow}
                 disabled={syncMutation.isPending}
-                className="px-3 py-1.5 text-xs font-medium rounded-md flex items-center justify-center min-w-[96px] whitespace-nowrap
+                className="px-3 py-1.5 text-xs font-medium rounded-md flex items-center justify-center min-w-[80px] whitespace-nowrap
                            bg-[#0F172A] border border-[#334155] text-[#F1F5F9]
                            hover:border-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 id={`sync-now-${video.video_record_id}`}
               >
                 {syncMutation.isPending ? (
                   <>
-                    <svg className="animate-spin h-4 w-4 mr-2" viewBox="0 0 24 24">
+                    <svg className="animate-spin h-4 w-4 mr-1" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                     </svg>
-                    {syncPhase === "retention" ? "Fetching Retention..." : "Fetching Public Stats..."}
+                    {syncPhase === "retention" ? "Retention..." : "Stats..."}
                   </>
                 ) : (
-                  "Sync Now"
+                  "Sync"
                 )}
               </button>
             </div>
@@ -229,6 +247,17 @@ export default function VideoCard({ video, campaignId }: VideoCardProps) {
               adStartSeconds={video.ad_start_seconds}
               adEndSeconds={video.ad_end_seconds}
             />
+            {/* View Details button */}
+            <button
+              onClick={() => navigate(`/campaigns/${campaignId}/videos/${video.video_id}`)}
+              className="w-full flex items-center justify-center gap-2 py-2 px-4
+                         bg-[#0F172A] border border-[#334155] text-[#94A3B8] text-xs font-medium
+                         rounded-lg hover:border-[#475569] hover:text-[#F1F5F9] transition-colors"
+              id={`view-detail-${video.video_record_id}`}
+            >
+              <ExternalLink size={14} />
+              View Full Analytics
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">

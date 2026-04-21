@@ -14,7 +14,7 @@ export default function Layout() {
 
   const navItems = [
     { to: "/campaigns", icon: LayoutDashboard, label: "Campaigns" },
-    { to: "#", icon: Video, label: "Videos", disabled: true },
+    { to: "/videos", icon: Video, label: "Videos" },
   ];
 
   const closeSidebar = () => setSidebarOpen(false);
@@ -66,22 +66,15 @@ export default function Layout() {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
                  transition-colors ${
-                   item.disabled
-                     ? "text-[#475569] cursor-not-allowed pointer-events-none"
-                     : isActive
-                       ? "bg-[#EF4444]/10 text-[#EF4444]"
-                       : "text-[#94A3B8] hover:bg-[#0F172A] hover:text-[#F1F5F9]"
+                   isActive
+                     ? "bg-[#EF4444]/10 text-[#EF4444]"
+                     : "text-[#94A3B8] hover:bg-[#0F172A] hover:text-[#F1F5F9]"
                  }`
               }
               id={`nav-${item.label.toLowerCase()}`}
             >
               <item.icon size={20} />
               {item.label}
-              {item.disabled && (
-                <span className="ml-auto text-[10px] uppercase tracking-wider bg-[#334155] text-[#64748B] px-1.5 py-0.5 rounded">
-                  Soon
-                </span>
-              )}
             </NavLink>
           ))}
         </nav>

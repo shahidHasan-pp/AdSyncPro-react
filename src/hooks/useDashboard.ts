@@ -1,20 +1,17 @@
 // =============================================================================
 // Dashboard Hooks - Custom Hook Pattern
-// TanStack Query hooks for campaign dashboard and video operations
+// TanStack Query hooks for campaign dashboard, video ops, and comparison
 // =============================================================================
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { campaignApi, youtubeApi } from "../services/api";
 import { createLogger } from "../utils/logger";
 import { campaignKeys } from "./useCampaigns";
-import type { AddVideoPayload, DashboardVideoItem } from "../types";
+import type { AddVideoPayload, DashboardVideoItem, VideoComparisonItem } from "../types";
 import toast from "react-hot-toast";
 
 const logger = createLogger("useDashboard");
 
-/**
- * Fetches the campaign dashboard (campaign details + videos with analytics).
- */
 export function useDashboard(campaignId: string) {
   return useQuery({
     queryKey: campaignKeys.dashboard(campaignId),
@@ -23,14 +20,10 @@ export function useDashboard(campaignId: string) {
       return campaignApi.getDashboard(campaignId);
     },
     enabled: !!campaignId,
-    staleTime: 15_000, // 15 seconds - analytics should refresh more often
+    staleTime: 15_000,
   });
 }
 
-/**
- * Mutation to add a video to a campaign.
- * Invalidates the dashboard cache on success.
- */
 export function useAddVideo(campaignId: string) {
   const queryClient = useQueryClient();
 
@@ -40,9 +33,12 @@ export function useAddVideo(campaignId: string) {
       return campaignApi.addVideo(campaignId, payload);
     },
     onSuccess: () => {
-      logger.info("Video added, invalidating dashboard cache");
+      logger.info("Video added, invalidating caches");
       queryClient.invalidateQueries({
         queryKey: campaignKeys.dashboard(campaignId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: campaignKeys.all,
       });
     },
     onError: (error) => {
@@ -51,10 +47,6 @@ export function useAddVideo(campaignId: string) {
   });
 }
 
-/**
- * Triggers the YouTube OAuth flow for a specific video.
- * Redirects the user to Google's consent screen.
- */
 export function useYouTubeOAuth() {
   return useMutation({
     mutationFn: async (params: { videoId: string; redirectUrl?: string }) => {
@@ -72,9 +64,6 @@ export function useYouTubeOAuth() {
   });
 }
 
-/**
- * Forces a backend refresh of analytics for a specific video.
- */
 export function useSyncVideo(campaignId: string) {
   const queryClient = useQueryClient();
 
@@ -87,7 +76,6 @@ export function useSyncVideo(campaignId: string) {
       });
     },
     onSuccess: (data) => {
-      // If the backend returned a friendly message (no data for range), surface it to the user
       if (data && (data as any).message) {
         toast((data as any).message, { icon: "⚠️" });
       }
@@ -98,6 +86,19 @@ export function useSyncVideo(campaignId: string) {
     onError: (error) => {
       logger.error("Failed to sync video analytics", error);
       toast.error("Failed to sync analytics");
+    },
+  });
+}
+
+export function useCompareVideos(campaignId: string) {
+  return useMutation({
+    mutationFn: async (videoIds: string[]): Promise<VideoComparisonItem[]> => {
+      logger.info("Comparing videos", { campaignId, videoIds });
+      return campaignApi.compareVideos(campaignId, videoIds);
+    },
+    onError: (error) => {
+      logger.error("Failed to compare videos", error);
+      toast.error("Failed to compare videos");
     },
   });
 }

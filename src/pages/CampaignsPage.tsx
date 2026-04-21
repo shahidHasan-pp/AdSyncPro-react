@@ -1,13 +1,13 @@
 // =============================================================================
 // CampaignsPage
-// Grid display of campaigns with create modal
+// Grid display of campaigns with create modal - shows video_quantity
 // =============================================================================
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCampaigns } from "../hooks/useCampaigns";
 import CreateCampaignModal from "../components/CreateCampaignModal";
-import { Plus, FolderOpen, Loader2 } from "lucide-react";
+import { Plus, FolderOpen, Loader2, Video } from "lucide-react";
 
 export default function CampaignsPage() {
   const { data: campaigns, isLoading, isError, error } = useCampaigns();
@@ -38,7 +38,7 @@ export default function CampaignsPage() {
         </button>
       </div>
 
-      {/* Loading State */}
+      {/* Loading */}
       {isLoading && (
         <div className="flex items-center justify-center py-20">
           <div className="flex flex-col items-center gap-4">
@@ -48,7 +48,7 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      {/* Error State */}
+      {/* Error */}
       {isError && (
         <div className="flex items-center justify-center py-20">
           <div className="text-center">
@@ -60,7 +60,7 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      {/* Empty State */}
+      {/* Empty */}
       {!isLoading && !isError && campaigns && campaigns.length === 0 && (
         <div className="flex items-center justify-center py-20">
           <div className="text-center">
@@ -84,7 +84,7 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      {/* Campaign Grid - 1 col mobile, 2 col tablet, 3 col desktop */}
+      {/* Campaign Grid */}
       {!isLoading && !isError && campaigns && campaigns.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {campaigns.map((campaign) => (
@@ -103,6 +103,11 @@ export default function CampaignsPage() {
 
               {/* Meta */}
               <div className="flex items-center gap-3 mt-3 text-sm text-[#94A3B8]">
+                <span className="flex items-center gap-1">
+                  <Video size={14} className="text-[#64748B]" />
+                  {campaign.video_quantity} {campaign.video_quantity === 1 ? "video" : "videos"}
+                </span>
+                <span className="text-[#334155]">•</span>
                 <span>
                   {new Date(campaign.created_at).toLocaleDateString("en-US", {
                     month: "short",

@@ -1,7 +1,6 @@
 // =============================================================================
 // API Service Layer - Repository Pattern
 // Thin wrapper over Axios calls, organized by business module
-// Aligned with backend route handlers (app/api/routes/)
 // =============================================================================
 
 import apiClient from "../lib/axios";
@@ -17,22 +16,21 @@ import type {
   AddVideoPayload,
   VideoMetricRead,
   DashboardVideoItem,
+  VideoDetailResponse,
+  VideoComparisonItem,
   YouTubeOAuthResponse,
 } from "../types";
 
 const logger = createLogger("ApiService");
 
 // --- Auth Service ---
-// Routes: app/api/routes/user.py (prefix="/auth")
 export const authApi = {
-  // POST /auth/register -> UserRead
   register: async (payload: RegisterPayload): Promise<User> => {
     logger.info("Attempting registration", payload.email);
     const { data } = await apiClient.post<User>("/auth/register", payload);
     return data;
   },
 
-  // POST /auth/login -> UserLoginResponse
   login: async (payload: LoginPayload): Promise<LoginResponse> => {
     logger.info("Attempting login", payload.email);
     const { data } = await apiClient.post<LoginResponse>("/auth/login", payload);
@@ -41,23 +39,19 @@ export const authApi = {
 };
 
 // --- Campaign Service ---
-// Routes: app/api/routes/campaigns.py (prefix="/campaigns")
 export const campaignApi = {
-  // GET /campaigns -> list[CampaignRead]
   list: async (): Promise<Campaign[]> => {
     logger.info("Fetching campaigns list");
     const { data } = await apiClient.get<Campaign[]>("/campaigns");
     return data;
   },
 
-  // POST /campaigns -> CampaignRead
   create: async (payload: CreateCampaignPayload): Promise<Campaign> => {
     logger.info("Creating campaign", payload.title);
     const { data } = await apiClient.post<Campaign>("/campaigns", payload);
     return data;
   },
 
-  // GET /campaigns/:campaign_id/dashboard -> CampaignDashboardResponse
   getDashboard: async (campaignId: string): Promise<DashboardResponse> => {
     logger.info("Fetching dashboard for campaign", campaignId);
     const { data } = await apiClient.get<DashboardResponse>(
@@ -66,7 +60,6 @@ export const campaignApi = {
     return data;
   },
 
-  // POST /campaigns/:campaign_id/videos -> VideoMetricRead
   addVideo: async (campaignId: string, payload: AddVideoPayload): Promise<VideoMetricRead> => {
     logger.info("Adding video to campaign", campaignId);
     const { data } = await apiClient.post<VideoMetricRead>(
@@ -76,7 +69,6 @@ export const campaignApi = {
     return data;
   },
 
-  // POST /campaigns/:campaign_id/videos/:video_id/sync -> DashboardVideoItem
   syncVideo: async (campaignId: string, videoId: string, payload?: { start_date?: string; end_date?: string }): Promise<DashboardVideoItem> => {
     logger.info("Syncing video analytics", { campaignId, videoId, payload });
     const { data } = await apiClient.post<DashboardVideoItem>(
@@ -85,12 +77,51 @@ export const campaignApi = {
     );
     return data;
   },
+
+  getVideoDetail: async (campaignId: string, videoId: string): Promise<VideoDetailResponse> => {
+    logger.info("Fetching video detail", { campaignId, videoId });
+    const { data } = await apiClient.get<VideoDetailResponse>(
+      `/campaigns/${campaignId}/videos/${videoId}/detail`
+    );
+    return data;
+  },
+
+  compareVideos: async (campaignId: string, videoIds: string[]): Promise<VideoComparisonItem[]> => {
+    logger.info("Comparing videos", { campaignId, videoIds });
+    const { data } = await apiClient.post<VideoComparisonItem[]>(
+      `/campaigns/${campaignId}/compare`,
+      { video_ids: videoIds }
+    );
+    return data;
+  },
+};
+
+// --- Videos Service (standalone) ---
+export const videoApi = {
+  list: async (): Promise<DashboardVideoItem[]> => {
+    logger.info("Fetching all videos");
+    const { data } = await apiClient.get<DashboardVideoItem[]>("/videos");
+    return data;
+  },
+
+  getDetail: async (videoId: string): Promise<VideoDetailResponse> => {
+    logger.info("Fetching video detail (standalone)", videoId);
+    const { data } = await apiClient.get<VideoDetailResponse>(`/videos/${videoId}`);
+    return data;
+  },
+
+  sync: async (videoId: string, payload?: { start_date?: string; end_date?: string }): Promise<DashboardVideoItem> => {
+    logger.info("Syncing video (standalone)", videoId);
+    const { data } = await apiClient.post<DashboardVideoItem>(
+      `/videos/${videoId}/sync`,
+      payload || undefined
+    );
+    return data;
+  },
 };
 
 // --- YouTube OAuth Service ---
-// Routes: app/api/routes/auth.py (prefix="/auth/youtube")
 export const youtubeApi = {
-  // GET /auth/youtube/login/:video_id -> OAuthLoginResponse
   getOAuthUrl: async (
     videoId: string,
     redirectUrl?: string

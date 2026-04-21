@@ -5,10 +5,8 @@
 
 // --- Auth Module ---
 
-// Matches app/schemas/user.py -> UserType
 export type UserType = "content_creator" | "business_owner" | "visitor";
 
-// Matches app/schemas/user.py -> UserRead
 export interface User {
   id: string;
   email: string;
@@ -17,19 +15,16 @@ export interface User {
   user_type: UserType;
 }
 
-// Matches app/schemas/auth.py -> Token
 export interface AuthToken {
   access_token: string;
   token_type: string;
 }
 
-// Matches app/schemas/user.py -> UserLogin
 export interface LoginPayload {
   email: string;
   password: string;
 }
 
-// Matches app/schemas/user.py -> UserCreate
 export interface RegisterPayload {
   email: string;
   name: string;
@@ -38,33 +33,79 @@ export interface RegisterPayload {
   user_type: UserType;
 }
 
-// Matches app/schemas/auth.py -> UserLoginResponse
 export interface LoginResponse {
   user: User;
   token: AuthToken;
 }
 
-// Register returns app/schemas/user.py -> UserRead
 export type RegisterResponse = User;
 
 // --- Campaign Module ---
 
-// Matches app/schemas/campaign.py -> CampaignRead
 export interface Campaign {
   id: string;
   owner_id: string;
   title: string;
+  video_quantity: number;
   created_at: string;
 }
 
-// Matches app/schemas/campaign.py -> CampaignCreate
 export interface CreateCampaignPayload {
   title: string;
 }
 
+// --- Metric Sub-Schemas (aligned with backend) ---
+
+export interface VideoMetadata {
+  title: string | null;
+  description: string | null;
+  channel_id: string | null;
+  channel_title: string | null;
+  duration_seconds: number | null;
+  published_at: string | null;
+  privacy_status: string | null;
+}
+
+export interface ViewsReachMetrics {
+  total_views: number | null;
+  uniques: number | null;
+  engaged_views: number | null;
+  thumbnail_impressions: number | null;
+  thumbnail_ctr: number | null;
+}
+
+export interface WatchTimeMetrics {
+  estimated_minutes_watched: number | null;
+  average_view_duration: number | null;
+  average_view_percentage: number | null;
+}
+
+export interface MonetizationMetrics {
+  estimated_revenue: number | null;
+  estimated_ad_revenue: number | null;
+  ad_impressions: number | null;
+  monetized_playbacks: number | null;
+  playback_based_cpm: number | null;
+  cpm: number | null;
+}
+
+export interface EngagementMetrics {
+  likes: number | null;
+  dislikes: number | null;
+  comments: number | null;
+  shares: number | null;
+  subscribers_gained: number | null;
+  subscribers_lost: number | null;
+}
+
+export interface InteractiveMetrics {
+  cards_impressions: number | null;
+  cards_click_rate: number | null;
+  end_screen_click_rate: number | null;
+}
+
 // --- Video Module ---
 
-// Matches app/schemas/video_metric.py -> PublicMetrics
 export interface PublicMetrics {
   total_views: number | null;
   likes: number | null;
@@ -74,7 +115,6 @@ export interface PublicMetrics {
   subscriber_count: number | null;
 }
 
-// Matches app/schemas/video_metric.py -> PrivateMetrics
 export interface RetentionPoint {
   ratio: number;
   value: number;
@@ -86,11 +126,12 @@ export interface PrivateMetrics {
   retention_data: RetentionPoint[];
 }
 
-// Matches app/schemas/video_metric.py -> DashboardVideoItem
 export interface DashboardVideoItem {
   video_record_id: string;
   video_id: string;
   youtube_url: string;
+  title: string | null;
+  channel_title: string | null;
   duration_seconds: number | null;
   ad_start_seconds: number;
   ad_end_seconds: number;
@@ -99,14 +140,12 @@ export interface DashboardVideoItem {
   private_metrics: PrivateMetrics;
 }
 
-// Matches app/schemas/video_metric.py -> VideoMetricCreate
 export interface AddVideoPayload {
   youtube_url: string;
   ad_start_seconds: number;
   ad_end_seconds: number;
 }
 
-// Matches app/schemas/video_metric.py -> VideoMetricRead
 export interface VideoMetricRead {
   id: string;
   campaign_id: string;
@@ -118,9 +157,53 @@ export interface VideoMetricRead {
   oauth_login_url: string | null;
 }
 
+// --- Video Detail (full metrics) ---
+
+export interface VideoDetailResponse {
+  video_record_id: string;
+  video_id: string;
+  youtube_url: string;
+  campaign_id: string;
+  ad_start_seconds: number;
+  ad_end_seconds: number;
+  is_authorized: boolean;
+  last_updated: string | null;
+  metadata: VideoMetadata;
+  views_reach: ViewsReachMetrics;
+  watch_time: WatchTimeMetrics;
+  monetization: MonetizationMetrics;
+  engagement: EngagementMetrics;
+  interactive: InteractiveMetrics;
+  retention: PrivateMetrics;
+}
+
+// --- Video Comparison ---
+
+export interface VideoComparisonItem {
+  video_id: string;
+  title: string | null;
+  channel_title: string | null;
+  duration_seconds: number | null;
+  total_views: number | null;
+  uniques: number | null;
+  likes: number | null;
+  dislikes: number | null;
+  comments: number | null;
+  shares: number | null;
+  subscriber_count: number | null;
+  estimated_minutes_watched: number | null;
+  average_view_duration: number | null;
+  average_view_percentage: number | null;
+  estimated_revenue: number | null;
+  ad_impressions: number | null;
+  cpm: number | null;
+  retention_at_ad_start: number | null;
+  subscribers_gained: number | null;
+  subscribers_lost: number | null;
+}
+
 // --- Dashboard Module ---
 
-// Matches app/schemas/campaign.py -> CampaignDashboardResponse
 export interface DashboardResponse {
   campaign_id: string;
   title: string;
@@ -129,7 +212,6 @@ export interface DashboardResponse {
 
 // --- YouTube OAuth Module ---
 
-// Matches app/schemas/auth.py -> OAuthLoginResponse
 export interface YouTubeOAuthResponse {
   auth_url: string;
   state: string;
