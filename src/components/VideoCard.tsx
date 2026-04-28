@@ -10,6 +10,7 @@ import { Eye, ThumbsUp, PlayCircle, MessageCircle, Link as LinkIcon, ExternalLin
 import { getVideoThumbnail } from "../utils/youtube";
 import { useSyncVideo, useYouTubeOAuth } from "../hooks/useDashboard";
 import RetentionChart from "./RetentionChart";
+import DataAccessConsentModal from "./DataAccessConsentModal";
 import type { DashboardVideoItem } from "../types";
 import { formatCompactNumber } from "../utils/format";
 import toast from "react-hot-toast";
@@ -31,6 +32,7 @@ export default function VideoCard({ video, campaignId, compareMode, isSelected, 
 
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
+  const [consentOpen, setConsentOpen] = useState(false);
 
   const thumbnailUrl = getVideoThumbnail(video.video_id);
 
@@ -45,6 +47,11 @@ export default function VideoCard({ video, campaignId, compareMode, isSelected, 
       : null;
 
   const handleConnectYouTube = () => {
+    setConsentOpen(true);
+  };
+
+  const handleConsentConfirm = () => {
+    setConsentOpen(false);
     const redirectUrl = `${window.location.origin}/campaigns/${campaignId}`;
     oauthMutation.mutate({ videoId: video.video_id, redirectUrl });
   };
@@ -287,6 +294,12 @@ export default function VideoCard({ video, campaignId, compareMode, isSelected, 
           </div>
         )}
       </div>
+
+      <DataAccessConsentModal
+        isOpen={consentOpen}
+        onConfirm={handleConsentConfirm}
+        onCancel={() => setConsentOpen(false)}
+      />
     </div>
   );
 }
